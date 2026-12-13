@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { players } from "@/db/schema";
-import { eq, desc, and, or, ilike } from "drizzle-orm";
+import { eq, asc, desc, and, or, ilike } from "drizzle-orm";
 import { ensureDatabaseTables } from "@/db/init";
 import { seedDatabase } from "@/db/seed";
 
@@ -36,8 +36,8 @@ export async function GET(req: NextRequest) {
     }
 
     const rows = conditions.length > 0
-      ? await query.where(and(...conditions)).orderBy(desc(players.createdAt))
-      : await query.orderBy(desc(players.createdAt));
+      ? await query.where(and(...conditions)).orderBy(asc(players.lastName), asc(players.firstName))
+      : await query.orderBy(asc(players.lastName), asc(players.firstName));
 
     return NextResponse.json({ success: true, players: rows });
   } catch (error) {

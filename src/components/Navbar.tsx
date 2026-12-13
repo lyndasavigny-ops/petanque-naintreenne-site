@@ -21,6 +21,8 @@ import {
   Menu,
   X,
   Crown,
+  Edit2,
+  Check,
 } from "lucide-react";
 import { User, AnalyticsData } from "@/types";
 import { DEFAULT_LOGO } from "@/assets/defaultImages";
@@ -44,6 +46,7 @@ interface NavbarProps {
   onOpenLogin: () => void;
   onLogout: () => void;
   onOpenAnalytics: () => void;
+  onUpdateUser?: (user: User) => void;
   analyticsData: AnalyticsData | null;
 }
 
@@ -54,10 +57,14 @@ export default function Navbar({
   onOpenLogin,
   onLogout,
   onOpenAnalytics,
+  onUpdateUser,
   analyticsData,
 }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const [showEditNameModal, setShowEditNameModal] = useState(false);
+  const [newName, setNewName] = useState(currentUser?.displayName || "Mickey (Président)");
+  const [saveLoading, setSaveLoading] = useState(false);
 
   const navItems: Array<{ id: NavTab; label: string; icon: React.ReactNode }> = [
     { id: "accueil", label: "ACCUEIL", icon: <Home className="w-3.5 h-3.5" /> },
@@ -160,10 +167,25 @@ export default function Navbar({
                 </div>
 
                 {userDropdownOpen && (
-                  <div className="absolute right-0 mt-2 w-56 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl py-2 z-50 text-xs text-slate-200">
-                    <div className="px-3 py-1.5 border-b border-slate-800 font-semibold text-slate-400 text-[10px] uppercase">
-                      Connecté en tant que {currentUser.role}
+                  <div className="absolute right-0 mt-2 w-60 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl py-2 z-50 text-xs text-slate-200">
+                    <div className="px-3 py-1.5 border-b border-slate-800 flex items-center justify-between">
+                      <span className="font-semibold text-slate-400 text-[10px] uppercase">
+                        Rôle : {currentUser.role}
+                      </span>
                     </div>
+
+                    <button
+                      onClick={() => {
+                        setUserDropdownOpen(false);
+                        setNewName(currentUser.displayName || currentUser.username);
+                        setShowEditNameModal(true);
+                      }}
+                      className="w-full text-left px-3 py-2 hover:bg-slate-800 flex items-center gap-2 text-amber-300 font-semibold"
+                    >
+                      <Edit2 className="w-4 h-4 text-amber-400" />
+                      <span>Modifier mon nom d'affichage</span>
+                    </button>
+
                     <button
                       onClick={() => {
                         setUserDropdownOpen(false);
@@ -316,7 +338,18 @@ export default function Navbar({
             </button>
           ))}
           {currentUser && (
-            <div className="pt-2 border-t border-slate-800">
+            <div className="pt-2 border-t border-slate-800 space-y-1">
+              <button
+                onClick={() => {
+                  setNewName(currentUser.displayName || currentUser.username);
+                  setShowEditNameModal(true);
+                  setMobileMenuOpen(false);
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold text-amber-300 bg-slate-800"
+              >
+                <Edit2 className="w-4 h-4 text-amber-400" />
+                <span>Modifier mon nom : {currentUser.displayName}</span>
+              </button>
               <button
                 onClick={() => {
                   onOpenAnalytics();
@@ -329,6 +362,98 @@ export default function Navbar({
               </button>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Modal: Edit Display Name on the Green Button */}
+      {showEditNameModal && currentUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 text-slate-800">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 border border-slate-100 animate-in fade-in">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+              <div className="flex items-center gap-2">
+                <Crown className="w-5 h-5 text-amber-500 fill-amber-400" />
+                <h3 className="text-base font-bold text-slate-900">
+                  Modifier le nom du bouton
+                </h3>
+              </div>
+              <button
+                onClick={() => setShowEditNameModal(false)}
+                className="text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!newName.trim()) return;
+                setSaveLoading(true);
+                try {
+                  const res = await fetch("/api/auth/profile", {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      userId: currentUser.id,
+                      username: currentUser.username,
+                      displayName: newName.trim(),
+                    }),
+                  });
+                  const data = await res.json();
+                  if (data.success) {
+                    const updatedUser = {
+                      ...currentUser,
+                      displayName: data.displayName,
+                    };
+                    localStorage.setItem("pn_user", JSON.stringify(updatedUser));
+                    if (onUpdateUser) onUpdateUser(updatedUser);
+                    setShowEditNameModal(false);
+                  }
+                } catch (err) {
+                  console.error(err);
+                } finally {
+                  setSaveLoading(false);
+                }
+              }}
+              className="space-y-4 text-xs"
+            >
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1.5">
+                  Nom affiché sur le bouton vert *
+                </label>
+                <input
+                  type="text"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Ex: Mickey (Président), Michel Dupont, Président PN..."
+                  required
+                  autoFocus
+                  className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Ce nom apparaîtra immédiatement en haut à droite avec la couronne 👑.
+                </p>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowEditNameModal(false)}
+                  className="px-4 py-2 border border-slate-200 text-slate-600 font-semibold rounded-xl hover:bg-slate-50 text-xs"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={saveLoading}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md text-xs flex items-center gap-1.5 transition disabled:opacity-50"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>{saveLoading ? "Enregistrement..." : "Valider le nouveau nom"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </header>

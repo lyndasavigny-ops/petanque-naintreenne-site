@@ -404,6 +404,65 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ success: true });
     }
 
+    // Action: edit team/club in standing
+    if (action === "edit_club") {
+      const { standingId, clubName } = body;
+      if (!clubName || !standingId) {
+        return NextResponse.json({ error: "Nom et identifiant requis" }, { status: 400 });
+      }
+      const [standing] = await db.select().from(standings).where(eq(standings.id, Number(standingId)));
+      if (standing) {
+        const oldName = standing.clubName;
+        const newName = clubName.trim();
+        await db.update(standings).set({ clubName: newName, isPn: newName.toLowerCase().includes("naintre") }).where(eq(standings.id, Number(standingId)));
+        
+        // Also update team name in matches where it was used
+        await db.update(championshipMatches).set({ teamA: newName }).where(eq(championshipMatches.teamA, oldName));
+        await db.update(championshipMatches).set({ teamB: newName }).where(eq(championshipMatches.teamB, oldName));
+        
+        await recalculateCompetitionStandings(standing.competitionId);
+      }
+      return NextResponse.json({ success: true });
+    }
+
+    // Action: edit round name / number
+    if (action === "edit_round") {
+      const { roundId, name } = body;
+      if (!name || !roundId) {
+        return NextResponse.json({ error: "Nom et identifiant requis" }, { status: 400 });
+      }
+      await db.update(championshipRounds).set({ name: name.trim() }).where(eq(championshipRounds.id, Number(roundId)));
+      return NextResponse.json({ success: true });
+    }
+
+    // Action: edit match teams
+    if (action === "edit_match_teams") {
+      const { matchId, teamA, teamB } = body;
+      if (!matchId || !teamA || !teamB) {
+        return NextResponse.json({ error: "Données incomplètes" }, { status: 400 });
+      }
+      const [match] = await db.select().from(championshipMatches).where(eq(championshipMatches.id, Number(matchId)));
+      await db.update(championshipMatches).set({ teamA: teamA.trim(), teamB: teamB.trim() }).where(eq(championshipMatches.id, Number(matchId)));
+      if (match) await recalculateCompetitionStandings(match.competitionId);
+      return NextResponse.json({ success: true });
+    }
+
+    // Action: update / rename competition
+    if (action === "edit_competition" || action === "update_competition") {
+      const { competitionId, name, season } = body;
+      if (!competitionId || !name) {
+        return NextResponse.json({ error: "Identifiant et nom requis" }, { status: 400 });
+      }
+      await db
+        .update(competitions)
+        .set({
+          name: name.trim(),
+          season: season ? season.trim() : undefined,
+        })
+        .where(eq(competitions.id, Number(competitionId)));
+      return NextResponse.json({ success: true, message: "Compétition modifiée avec succès" });
+    }
+
     // Action: update rules
     if (action === "update_rules") {
       const { pointsVictory, pointsDraw, pointsDefeat, pointsForfeit, competitionId } = body;

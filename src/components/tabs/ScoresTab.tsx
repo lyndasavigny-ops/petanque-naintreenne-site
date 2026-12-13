@@ -70,6 +70,27 @@ export default function ScoresTab({
   const [showAddClubModal, setShowAddClubModal] = useState(false);
   const [newClubName, setNewClubName] = useState("");
 
+  // Edit club / team modal
+  const [showEditClubModal, setShowEditClubModal] = useState(false);
+  const [editingStanding, setEditingStanding] = useState<Standing | null>(null);
+  const [editClubName, setEditClubName] = useState("");
+
+  // Edit match modal
+  const [showEditMatchModal, setShowEditMatchModal] = useState(false);
+  const [editingMatchItem, setEditingMatchItem] = useState<ChampionshipMatch | null>(null);
+  const [editTeamA, setEditTeamA] = useState("");
+  const [editTeamB, setEditTeamB] = useState("");
+
+  // Edit round modal
+  const [showEditRoundModal, setShowEditRoundModal] = useState(false);
+  const [editRoundName, setEditRoundName] = useState("");
+
+  // Edit / Rename Competition Modal
+  const [showEditCompModal, setShowEditCompModal] = useState(false);
+  const [editingCompItem, setEditingCompItem] = useState<Competition | null>(null);
+  const [editCompName, setEditCompName] = useState("");
+  const [editCompSeason, setEditCompSeason] = useState("2025-2026");
+
   // Saving notification message
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
 
@@ -413,6 +434,190 @@ export default function ScoresTab({
     }
   };
 
+  // Delete standing (club)
+  const handleDeleteClub = async (standingId: number, clubName: string) => {
+    if (!confirm(`Voulez-vous vraiment supprimer l'équipe "${clubName}" du classement ?`)) return;
+    try {
+      await fetch(`/api/scores?standingId=${standingId}`, { method: "DELETE" });
+      setFeedbackMsg(`✓ Équipe "${clubName}" supprimée`);
+      setTimeout(() => setFeedbackMsg(null), 2500);
+      onRefresh();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  // Open edit club modal
+  const openEditClub = (s: Standing) => {
+    setEditingStanding(s);
+    setEditClubName(s.clubName);
+    setShowEditClubModal(true);
+  };
+
+  // Save edit club
+  const handleSaveEditClub = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingStanding || !editClubName.trim()) return;
+    try {
+      await fetch("/api/scores", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "edit_club",
+          standingId: editingStanding.id,
+          clubName: editClubName.trim(),
+        }),
+      });
+      setShowEditClubModal(false);
+      setEditingStanding(null);
+      setFeedbackMsg("✓ Nom d'équipe modifié avec succès");
+      setTimeout(() => setFeedbackMsg(null), 2500);
+      onRefresh();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  // Delete match
+  const handleDeleteMatch = async (matchId: number) => {
+    if (!confirm("Voulez-vous vraiment supprimer cette rencontre ?")) return;
+    try {
+      await fetch(`/api/scores?matchId=${matchId}`, { method: "DELETE" });
+      setFeedbackMsg("✓ Rencontre supprimée");
+      setTimeout(() => setFeedbackMsg(null), 2500);
+      onRefresh();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  // Open edit match modal
+  const openEditMatch = (m: ChampionshipMatch) => {
+    setEditingMatchItem(m);
+    setEditTeamA(m.teamA);
+    setEditTeamB(m.teamB);
+    setShowEditMatchModal(true);
+  };
+
+  // Save edit match teams
+  const handleSaveEditMatch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingMatchItem || !editTeamA.trim() || !editTeamB.trim()) return;
+    try {
+      await fetch("/api/scores", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "edit_match_teams",
+          matchId: editingMatchItem.id,
+          teamA: editTeamA.trim(),
+          teamB: editTeamB.trim(),
+        }),
+      });
+      setShowEditMatchModal(false);
+      setEditingMatchItem(null);
+      setFeedbackMsg("✓ Rencontre modifiée");
+      setTimeout(() => setFeedbackMsg(null), 2500);
+      onRefresh();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  // Delete round
+  const handleDeleteRound = async (roundId: number, roundName: string) => {
+    if (!confirm(`Supprimer la "${roundName}" et toutes ses rencontres ?`)) return;
+    try {
+      await fetch(`/api/scores?roundId=${roundId}`, { method: "DELETE" });
+      setSelectedRoundId(null);
+      setFeedbackMsg(`✓ ${roundName} supprimée`);
+      setTimeout(() => setFeedbackMsg(null), 2500);
+      onRefresh();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  // Open edit round modal
+  const openEditRound = () => {
+    if (!activeRound) return;
+    setEditRoundName(activeRound.name);
+    setShowEditRoundModal(true);
+  };
+
+  // Save edit round
+  const handleSaveEditRound = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeRound || !editRoundName.trim()) return;
+    try {
+      await fetch("/api/scores", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "edit_round",
+          roundId: activeRound.id,
+          name: editRoundName.trim(),
+        }),
+      });
+      setShowEditRoundModal(false);
+      setFeedbackMsg("✓ Journée renommée");
+      setTimeout(() => setFeedbackMsg(null), 2500);
+      onRefresh();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  // Open edit competition modal
+  const openEditComp = (comp: Competition) => {
+    setEditingCompItem(comp);
+    setEditCompName(comp.name);
+    setEditCompSeason(comp.season || "2025-2026");
+    setShowEditCompModal(true);
+  };
+
+  // Save edit competition
+  const handleSaveEditComp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCompItem || !editCompName.trim()) return;
+    try {
+      await fetch("/api/scores", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "edit_competition",
+          competitionId: editingCompItem.id,
+          name: editCompName.trim(),
+          season: editCompSeason.trim(),
+        }),
+      });
+      setShowEditCompModal(false);
+      setEditingCompItem(null);
+      setFeedbackMsg("✓ Compétition renommée");
+      setTimeout(() => setFeedbackMsg(null), 2500);
+      onRefresh();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  // Delete competition
+  const handleDeleteCompetition = async (comp: Competition) => {
+    if (!confirm(`Voulez-vous vraiment supprimer la compétition "${comp.name}" et tous ses classements et journées ?`)) return;
+    try {
+      await fetch(`/api/scores?competitionId=${comp.id}`, { method: "DELETE" });
+      setFeedbackMsg(`✓ Compétition "${comp.name}" supprimée`);
+      setTimeout(() => setFeedbackMsg(null), 2500);
+      const remaining = competitions.filter((c) => c.id !== comp.id);
+      if (remaining.length > 0) {
+        setSelectedCompId(remaining[0].id);
+      }
+      onRefresh();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   // Export CSV
   const handleExportCSV = () => {
     const headers = ["Clt", "Equipe", "Joues", "Pts", "G", "N", "P", "Forf", "Pour", "Contre", "Diff", "OrdreManuel"];
@@ -559,25 +764,61 @@ export default function ScoresTab({
         </p>
       </div>
 
-      {/* 2. Competition Pills Selector */}
+      {/* 2. Competition Pills Selector with Edit & Delete icons */}
       <div className="flex flex-wrap items-center gap-2.5">
         {competitions.map((comp) => {
           const isSelected = comp.id === currentCompId;
           return (
-            <button
+            <div
               key={comp.id}
-              onClick={() => {
-                setSelectedCompId(comp.id);
-                setSelectedRoundId(null);
-              }}
-              className={`px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold transition shadow-sm ${
+              className={`inline-flex items-center rounded-full transition shadow-sm ${
                 isSelected
                   ? "bg-teal-600 text-white shadow-teal-600/20"
                   : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200"
               }`}
             >
-              {comp.name}
-            </button>
+              <button
+                onClick={() => {
+                  setSelectedCompId(comp.id);
+                  setSelectedRoundId(null);
+                }}
+                className="px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-bold focus:outline-none"
+              >
+                {comp.name}
+              </button>
+
+              {isAdmin && (
+                <div className={`flex items-center gap-0.5 pr-2.5 ${isSelected ? "text-white/80" : "text-slate-400"}`}>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openEditComp(comp);
+                    }}
+                    title={`Modifier ou renommer "${comp.name}"`}
+                    className={`p-1 rounded-full transition ${
+                      isSelected ? "hover:bg-teal-700 hover:text-white" : "hover:bg-slate-200 hover:text-slate-800"
+                    }`}
+                  >
+                    <Edit2 className="w-3 h-3" />
+                  </button>
+
+                  {competitions.length > 1 && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteCompetition(comp);
+                      }}
+                      title={`Supprimer "${comp.name}"`}
+                      className={`p-1 rounded-full transition ${
+                        isSelected ? "hover:bg-rose-600 hover:text-white" : "hover:bg-rose-100 hover:text-rose-600"
+                      }`}
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           );
         })}
 
@@ -597,9 +838,31 @@ export default function ScoresTab({
         {/* Header Journée */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#c8f0e7]">
           <div className="flex items-center gap-3">
-            <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              {activeRound ? activeRound.name : "Journée 1"}
-            </h3>
+            <div className="flex items-center gap-2">
+              <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                {activeRound ? activeRound.name : "Journée 1"}
+              </h3>
+              {isAdmin && activeRound && (
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={openEditRound}
+                    title="Renommer cette journée"
+                    className="p-1 text-slate-400 hover:text-sky-600 rounded"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </button>
+                  {compRounds.length > 1 && (
+                    <button
+                      onClick={() => handleDeleteRound(activeRound.id, activeRound.name)}
+                      title="Supprimer cette journée"
+                      className="p-1 text-slate-400 hover:text-rose-600 rounded"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
 
             {/* Rounds switcher pills */}
             <div className="flex items-center gap-1.5 ml-2">
@@ -812,14 +1075,31 @@ export default function ScoresTab({
                         </span>
                       )}
 
-                      {/* Effacer button */}
+                      {/* Action buttons on match */}
                       {isAdmin && (
-                        <button
-                          onClick={() => handleClearScore(m.id)}
-                          className="px-2.5 py-1 text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md border border-slate-200 transition"
-                        >
-                          Effacer
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={() => handleClearScore(m.id)}
+                            className="px-2.5 py-1 text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md border border-slate-200 transition"
+                            title="Remettre le score à zéro"
+                          >
+                            Effacer
+                          </button>
+                          <button
+                            onClick={() => openEditMatch(m)}
+                            className="p-1 text-slate-500 hover:text-sky-600 hover:bg-slate-100 rounded-md transition"
+                            title="Modifier les équipes de cette rencontre"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteMatch(m.id)}
+                            className="p-1 text-slate-500 hover:text-rose-600 hover:bg-slate-100 rounded-md transition"
+                            title="Supprimer cette rencontre"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -887,6 +1167,11 @@ export default function ScoresTab({
                 <th className="py-3 px-3 text-center w-28 bg-[#f59e0b] text-white font-black">
                   ✋ Ordre manuel
                 </th>
+                {isAdmin && (
+                  <th className="py-3 px-3 text-center w-20 bg-[#006041] text-white font-black">
+                    Actions
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -994,6 +1279,28 @@ export default function ScoresTab({
                           }`}
                         />
                       </td>
+
+                      {/* Actions Edit / Delete club */}
+                      {isAdmin && (
+                        <td className="py-3.5 px-2 text-center">
+                          <div className="flex items-center justify-center gap-1">
+                            <button
+                              onClick={() => openEditClub(s)}
+                              className="p-1 text-slate-500 hover:text-sky-600 hover:bg-slate-100 rounded transition"
+                              title="Modifier le nom de cette équipe"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteClub(s.id, s.clubName)}
+                              className="p-1 text-slate-500 hover:text-rose-600 hover:bg-slate-100 rounded transition"
+                              title="Supprimer cette équipe du classement"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })
@@ -1144,6 +1451,206 @@ export default function ScoresTab({
                   className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-lg shadow-sm"
                 >
                   Créer la compétition
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Edit Club / Team Name */}
+      {showEditClubModal && editingStanding && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl border border-slate-100">
+            <h3 className="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+              <Edit2 className="w-4 h-4 text-teal-600" />
+              <span>Modifier le nom de l'équipe</span>
+            </h3>
+            <form onSubmit={handleSaveEditClub} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Nom de l'équipe / club</label>
+                <input
+                  type="text"
+                  value={editClubName}
+                  onChange={(e) => setEditClubName(e.target.value)}
+                  placeholder="Ex: 02-Pétanque Naintreénne"
+                  required
+                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowEditClubModal(false);
+                    setEditingStanding(null);
+                  }}
+                  className="px-4 py-2 border border-slate-200 text-slate-600 text-xs font-semibold rounded-lg hover:bg-slate-50"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-lg shadow-sm"
+                >
+                  Enregistrer
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Edit Match Teams */}
+      {showEditMatchModal && editingMatchItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl border border-slate-100">
+            <h3 className="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+              <Edit2 className="w-4 h-4 text-teal-600" />
+              <span>Modifier les équipes de la rencontre</span>
+            </h3>
+            <form onSubmit={handleSaveEditMatch} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Équipe Réception (A)</label>
+                <input
+                  type="text"
+                  value={editTeamA}
+                  onChange={(e) => setEditTeamA(e.target.value)}
+                  placeholder="Ex: 02-Pétanque Naintreénne"
+                  required
+                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Équipe Visiteur (B)</label>
+                <input
+                  type="text"
+                  value={editTeamB}
+                  onChange={(e) => setEditTeamB(e.target.value)}
+                  placeholder="Ex: 04-Buxerolles Pétanque"
+                  required
+                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowEditMatchModal(false);
+                    setEditingMatchItem(null);
+                  }}
+                  className="px-4 py-2 border border-slate-200 text-slate-600 text-xs font-semibold rounded-lg hover:bg-slate-50"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-lg shadow-sm"
+                >
+                  Mettre à jour
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Edit Round Name */}
+      {showEditRoundModal && activeRound && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl border border-slate-100">
+            <h3 className="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+              <Edit2 className="w-4 h-4 text-teal-600" />
+              <span>Renommer la journée</span>
+            </h3>
+            <form onSubmit={handleSaveEditRound} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Nom de la journée</label>
+                <input
+                  type="text"
+                  value={editRoundName}
+                  onChange={(e) => setEditRoundName(e.target.value)}
+                  placeholder="Ex: Journée 1, Demi-finale, Phase retour..."
+                  required
+                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowEditRoundModal(false)}
+                  className="px-4 py-2 border border-slate-200 text-slate-600 text-xs font-semibold rounded-lg hover:bg-slate-50"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-lg shadow-sm"
+                >
+                  Enregistrer
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Edit Competition Name / Season */}
+      {showEditCompModal && editingCompItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl border border-slate-100">
+            <h3 className="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+              <Edit2 className="w-4 h-4 text-teal-600" />
+              <span>Modifier / Renommer la compétition</span>
+            </h3>
+            <form onSubmit={handleSaveEditComp} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Nom de la compétition
+                </label>
+                <input
+                  type="text"
+                  value={editCompName}
+                  onChange={(e) => setEditCompName(e.target.value)}
+                  placeholder="Ex: Division 1 – CDC Masculin"
+                  required
+                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Saison
+                </label>
+                <input
+                  type="text"
+                  value={editCompSeason}
+                  onChange={(e) => setEditCompSeason(e.target.value)}
+                  placeholder="2025-2026"
+                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowEditCompModal(false);
+                    setEditingCompItem(null);
+                  }}
+                  className="px-4 py-2 border border-slate-200 text-slate-600 text-xs font-semibold rounded-lg hover:bg-slate-50"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-lg shadow-sm"
+                >
+                  Mettre à jour
                 </button>
               </div>
             </form>

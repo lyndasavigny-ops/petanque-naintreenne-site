@@ -233,6 +233,7 @@ export default function HomePage() {
         onOpenLogin={() => setIsLoginOpen(true)}
         onLogout={handleLogout}
         onOpenAnalytics={() => setIsAnalyticsOpen(true)}
+        onUpdateUser={(updated) => setCurrentUser(updated)}
         analyticsData={analyticsData}
       />
 

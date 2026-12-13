@@ -48,18 +48,24 @@ export default function LicenciesTab({ players, isAdmin, onRefresh }: LicenciesT
   const [formPhotoUrl, setFormPhotoUrl] = useState("");
   const [formLicenseNumber, setFormLicenseNumber] = useState("");
 
-  // Filtering
-  const filteredPlayers = players.filter((p) => {
-    if (genderFilter !== "all" && p.gender !== genderFilter) return false;
-    if (categoryFilter !== "all" && p.category !== categoryFilter) return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const matchName = `${p.firstName} ${p.lastName}`.toLowerCase().includes(q);
-      const matchLic = p.licenseNumber?.toLowerCase().includes(q);
-      if (!matchName && !matchLic) return false;
-    }
-    return true;
-  });
+  // Filtering & Alphabetical Sorting by Last Name, then First Name
+  const filteredPlayers = players
+    .filter((p) => {
+      if (genderFilter !== "all" && p.gender !== genderFilter) return false;
+      if (categoryFilter !== "all" && p.category !== categoryFilter) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchName = `${p.firstName} ${p.lastName}`.toLowerCase().includes(q);
+        const matchLic = p.licenseNumber?.toLowerCase().includes(q);
+        if (!matchName && !matchLic) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      const compareLast = a.lastName.localeCompare(b.lastName, "fr", { sensitivity: "base" });
+      if (compareLast !== 0) return compareLast;
+      return a.firstName.localeCompare(b.firstName, "fr", { sensitivity: "base" });
+    });
 
   const countMasculin = players.filter((p) => p.gender === "Masculin").length;
   const countFeminin = players.filter((p) => p.gender === "Féminin").length;
@@ -236,7 +242,7 @@ export default function LicenciesTab({ players, isAdmin, onRefresh }: LicenciesT
             <div>
               <h2 className="text-xl sm:text-2xl font-black">Licenciés du Club</h2>
               <p className="text-sky-200 text-xs sm:text-sm">
-                Pétanque Naintreénne • Effectif officiel FFPJP
+                Pétanque Naintreénne • Effectif officiel FFPJP (Classé par ordre alphabétique A à Z)
               </p>
             </div>
           </div>
